@@ -20,4 +20,15 @@ public static class BackendFactory
 
     public static ISchemaApi CreateSchemaApi()
         => new SchemaApi(Client);
+
+    public static ICaseApi CreateCaseApi()
+        => new CaseApi(Client);
+
+    public static IPersonApi CreatePersonApi()
+        => new PersonApi(Client);
+
+    public static IQueryExecutionApi CreateQueryExecutionApi()
+        => new QueryExecutionApi(Client);
+
+
 }

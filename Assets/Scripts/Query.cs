@@ -294,5 +294,41 @@ public class Query
         return whereClause.GetConditionIndexByColumn(col);
     }
 
+public void PrepareForRelay()
+{
+    this.m_QueryString = ToBackendSql();
+}
+
+    public string ToBackendSql()
+    {
+        if (fromClause == null || fromClause.table == null || string.IsNullOrEmpty(fromClause.table.Name))
+        {
+            throw new InvalidOperationException("Cannot build SQL: FROM table is missing.");
+        }
+
+        string tableName = fromClause.table.Name;
+
+        var cols = selectClause?.Columns;
+        
+        string selectList = (cols != null && cols.Count > 0)
+            ? string.Join(", ", cols.Select(c => $"\"{c.Name}\"")) 
+            : "*";
+
+        var parts = new List<string>
+        {
+            $"SELECT {selectList}",
+            $"FROM \"{tableName}\""  
+        };
+
+        string whereSql = whereClause?.ToSQL();
+        if (!string.IsNullOrWhiteSpace(whereSql))
+        {
+            parts.Add(whereSql);
+        }
+
+        return string.Join("\n", parts);
+    }
+
+
 }
 

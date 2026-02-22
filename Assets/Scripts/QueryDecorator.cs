@@ -18,7 +18,8 @@ public static class QueryDecorator
         {
             InsertColumnToQuery(query, "person_id", eDataType.String);
         }
-
+//FIX
+        query.Recompute(fireEvents: false); // maybe try without it
     }
 
     private static void InsertColumnToQuery(Query query, string columnName, eDataType dataType, bool isFirst = true)

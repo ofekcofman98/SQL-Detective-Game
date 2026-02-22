@@ -32,11 +32,16 @@ public class QuerySender : MonoBehaviour
             return;
         }
 
+
         if(string.IsNullOrWhiteSpace(sessionKey))
         {
             Debug.LogError("QuerySender.SendQueryToServer called but SessionKey is empty");
             return;
         }
+
+        QueryDecorator.Enrich(query);
+        
+query.PrepareForRelay();
 
         try
         {

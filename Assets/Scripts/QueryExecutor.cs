@@ -2,6 +2,8 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
+using Assets.Scripts.ServerIntegration;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
 using UnityEngine.Networking;
@@ -11,6 +13,13 @@ public class QueryExecutor : MonoBehaviour
     public delegate void QueryResultHandler(JArray jsonResponse);
     public event QueryResultHandler OnQueryExecuted;
 
+    private IQueryExecutionApi m_QueryApi;
+
+    private void Awake()
+    {
+        m_QueryApi = BackendFactory.CreateQueryExecutionApi();
+    }
+
     public void Execute(Query query)
     {
         if (query == null)
@@ -19,54 +28,71 @@ public class QueryExecutor : MonoBehaviour
             return;
         }
 
+        if (query.fromClause.table == null || string.IsNullOrEmpty(query.fromClause.table.Name))
+        {
+            Debug.LogError("No table name found in the query, fromClause.table is null or has no name");
+            return;
+        }
+
         StartCoroutine(RunQuery(query));
     }
 
     private IEnumerator RunQuery(Query query)
     {
-        // Debug.Log("Starting SQL Query Execution...");
+        QueryDecorator.Enrich(query);
 
-        if (query.fromClause.table == null || string.IsNullOrEmpty(query.fromClause.table.Name))
+        string sessionKey = UniqueKeyManager.Instance.gameKey;
+        if (string.IsNullOrWhiteSpace(sessionKey))
         {
-            Debug.LogError("No table name found in the query. Query.table is NULL or has no name.");
+            Debug.LogError("QueryExecutor, no session key, cannot execute query");
             yield break;
         }
 
-        QueryDecorator.Enrich(query);
-
-        //https://vwudsbcqlhwajpkmcpsz.supabase.co/rest/v1/Persons?select=age&age=eq.40
-
-        // string url = $"{ServerData.k_SupabaseUrl}/rest/v1/{query.fromClause.table.Name}?select={query.GetSelectFields()}&{query.whereClause.ToSupabase()}";
-
-        string url = $"{ServerData.k_SupabaseUrl}/rest/v1/{query.fromClause.table.Name}?select={query.GetSelectFields()}";
-
-        string filters = query.whereClause.ToSupabase();
-        if (!string.IsNullOrWhiteSpace(filters))
-        { 
-            url += $"&{filters}";
-        }
-            
-        UnityWebRequest request = SupabaseUtility.CreateGetRequest(url);
-        yield return request.SendWebRequest();
-
-        if (request.result == UnityWebRequest.Result.Success)
+    //FIX : maybe query.QueryString is all we need
+        string sql;
+        try
         {
-            string responseText = request.downloadHandler.text;
-            Debug.Log($"Query Success: {responseText}");
+            sql = query.ToBackendSql(); 
+        }
+        catch (Exception ex)
+        {
+            Debug.LogError($"Failed to build backend SQL: {ex}");
+            yield break;
+        }
 
-            JArray jsonResponse = JArray.Parse(responseText);
+        Task<JArray> task = m_QueryApi.ExecuteAsync(sessionKey, sql);
+
+        while (!task.IsCompleted)
+        {
+            yield return null;
+        }
+
+        if (task.IsFaulted)
+        {
+            Debug.LogError($"QueryExecutor, backend execution failed, {task.Exception}");
+            yield break;
+        }
+
+        if (task.IsCanceled)
+        {
+            Debug.LogWarning("QueryExecutor, backend execution was canceled");
+            yield break;
+        }
+
+        JArray jsonResponse = task.Result ?? new JArray();
+
+Debug.Log($"[RAW_BACKEND_DATA] Content: {jsonResponse.ToString()}");
 
 
-            if (jsonResponse.Count == 0)
-            {
-                Debug.LogWarning("⚠️ Supabase returned NO DATA!");
-            }
-
-            OnQueryExecuted?.Invoke(jsonResponse);
+        if (jsonResponse.Count == 0)
+        {
+            Debug.LogWarning("QueryExecutor, backend returned no data");
         }
         else
         {
-            Debug.LogError($"Failed to execute query: {request.error} | Response: {request.downloadHandler.text}");
+            Debug.Log($"QueryExecutor, backend returned {jsonResponse.Count} rows");
         }
+
+        OnQueryExecuted?.Invoke(jsonResponse);
     }
 }

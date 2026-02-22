@@ -13,6 +13,10 @@ public class GameSaver : Singleton<GameSaver>
     private GameProgressDto m_LastLoaded;
     private string m_LastLoadedKey;
 
+private bool _saveInProgress = false;
+private float _lastSaveTime = 0f;
+private const float SAVE_COOLDOWN = 5f; // שניות
+
 
     protected override void Awake()
     {
@@ -25,6 +29,12 @@ public class GameSaver : Singleton<GameSaver>
 
     public async Task SaveGame(Action<string> onGameKeyAvailable = null)
     {
+        if (_saveInProgress)
+            return;
+
+        if (Time.realtimeSinceStartup - _lastSaveTime < SAVE_COOLDOWN)
+            return;
+
         if (string.IsNullOrWhiteSpace(UniqueKeyManager.Instance.gameKey))
         {
             Debug.LogWarning("No game key yet, cannot save");
@@ -32,24 +42,40 @@ public class GameSaver : Singleton<GameSaver>
             return;
         }
 
-        var progressDto = new GameProgressDto
-        {
-            SequenceIndex = SequenceManager.Instance.CurrentSequenceIndex,
-            CurrentMissionIndex = MissionsManager.Instance.GetLastValidMissionIndex(),
-            Lives = LivesManager.Instance.Lives
-        };
+        _saveInProgress = true;
 
-        if(isSameAsLastSave(progressDto))
+        try
         {
-            Debug.Log("No changes since last save");
+            var progressDto = new GameProgressDto
+            {
+                SequenceIndex = SequenceManager.Instance.CurrentSequenceIndex,
+                CurrentMissionIndex = MissionsManager.Instance.GetLastValidMissionIndex(),
+                Lives = LivesManager.Instance.Lives
+            };
+
+            if (isSameAsLastSave(progressDto))
+            {
+                Debug.Log("No changes since last save");
+                onGameKeyAvailable?.Invoke(UniqueKeyManager.Instance.gameKey);
+                return;
+            }
+
+            await m_ProgressClient.SaveAsync(progressDto);
+
+            m_LastSaved = progressDto;
+            _lastSaveTime = Time.realtimeSinceStartup;
+
             onGameKeyAvailable?.Invoke(UniqueKeyManager.Instance.gameKey);
-            return;
         }
-        
+        catch (Exception ex)
+        {
+            Debug.LogError($"SaveGame failed: {ex.Message}");
+        }
+        finally
+        {
+            _saveInProgress = false;
+        }
 
-        await m_ProgressClient.SaveAsync(progressDto);
-        m_LastSaved = progressDto;
-        onGameKeyAvailable?.Invoke(UniqueKeyManager.Instance.gameKey);
     }
 
     private bool isSameAsLastSave(GameProgressDto progressDto)
@@ -109,7 +135,7 @@ public class GameSaver : Singleton<GameSaver>
         }
 
         GameManager.Instance.StartMissions();
-        _ = SaveGame();
+        // _ = SaveGame();
 
         // StateSender.Instance.UpdatePhone();
     }

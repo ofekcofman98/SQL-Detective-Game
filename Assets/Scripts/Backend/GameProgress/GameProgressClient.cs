@@ -16,6 +16,8 @@ public class GameProgressClient
 
     public async Task SaveAsync(GameProgressDto dto, CancellationToken ct = default)
     {
+        Debug.Log($"💾 Saving game at {Time.realtimeSinceStartup}");
+
         GameProgressSaveRequest SaveRequest = new GameProgressSaveRequest
         {
             Key = UniqueKeyManager.Instance.gameKey,

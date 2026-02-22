@@ -24,7 +24,7 @@ public class QueryRelayPollingChannel : IBackendPollingChannel
 
     public async Task PollAsync(CancellationToken ct)
     {
-        Debug.Log($"[QueryRelayPollingChannel] Polling...");
+        // Debug.Log($"[QueryRelayPollingChannel] Polling...");
 
         string sessionKey = UniqueKeyManager.Instance.gameKey;
 
@@ -38,7 +38,7 @@ public class QueryRelayPollingChannel : IBackendPollingChannel
                 
         if (query == null)
         {
-            Debug.Log("[QueryRelayPollingChannel] No query available.");
+            // Debug.Log("[QueryRelayPollingChannel] No query available.");
             return;
         }
 

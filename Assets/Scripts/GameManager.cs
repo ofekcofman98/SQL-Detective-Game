@@ -321,7 +321,7 @@ public class GameManager : Singleton<GameManager>
             return;
         }
         // Debug.Log($"📌 Query Columns: {string.Join(", ", CurrentQuery.selectClause.Columns.Select(col => col.Name))}");
-
+// await Task.Yield(); //! 2.2.26 13:00
         await PersonDataManager.Instance.WaitUntilReady();
 
         QueryResultDecorator.Enrich(jsonResponse, CurrentQuery.fromClause.table.Name, CurrentQuery.selectClause.Columns);

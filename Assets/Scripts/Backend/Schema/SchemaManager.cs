@@ -28,6 +28,8 @@ public class SchemaManager : Singleton<SchemaManager>
 
     private async Task LoadSchemaAsync(CancellationToken ct = default)
     {
+        if (IsLoaded) return;
+        
         try
         {
             SchemaDto schemaDto = await m_Api.GetSchemaAsync(ct);

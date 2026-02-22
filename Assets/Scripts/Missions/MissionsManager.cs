@@ -315,6 +315,7 @@ public class MissionsManager : Singleton<MissionsManager>
     public void MarkMissionAsCompleted()
     {
         Debug.Log("✅ Mission complete!");
+         _ = GameSaver.Instance.SaveGame(); //Added now
         OnMissionValidated?.Invoke(true);
         // Wait for player to click Continue
     }
@@ -341,7 +342,7 @@ public class MissionsManager : Singleton<MissionsManager>
         HighlightManager.Instance?.HighlightTutorialStep(CurrentMission);
         
         //! StateSender.Instance.UpdatePhone();
-        _ = GameSaver.Instance.SaveGame();
+        // _ = GameSaver.Instance.SaveGame();
     }
 
 

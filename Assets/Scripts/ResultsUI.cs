@@ -19,7 +19,7 @@ public class ResultsUI : MonoBehaviour
 
         Close();
 
-        List<JObject> rowObjects = rows.Select(token => (JObject)token).ToList();
+        List<JObject> rowObjects = rows.OfType<JObject>().ToList();
         List<string> columnNames;
         List<float> columnWidths;
 
