@@ -21,7 +21,6 @@ namespace Assets.Scripts.ServerIntegration
 
         private ISessionApi m_SessionApi;
         private GameSessionDto m_CurrentSession;
-
         private bool isKeyInWaitlist = false;
 
 
@@ -59,6 +58,7 @@ namespace Assets.Scripts.ServerIntegration
             }
 
             gameKey = response.Key;
+            await GameRelayClient.Instance.InitializeRelay(gameKey);
             Debug.Log($"🔑 Received session key from backend: {gameKey}");
         }
 
@@ -87,6 +87,7 @@ namespace Assets.Scripts.ServerIntegration
 
                 Debug.Log($"✅ Session found for key '{key}', adopted as gameKey");
 
+                await GameRelayClient.Instance.InitializeRelay(gameKey);
                 GameManager.Instance.InitMobile();
 
                 onResult?.Invoke(true);

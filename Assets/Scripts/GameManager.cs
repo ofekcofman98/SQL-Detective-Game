@@ -1,17 +1,8 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.Linq;
-using System.Runtime.CompilerServices;
-using System.Threading.Tasks;
-using Assets.Scripts.ServerIntegration;
-using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
-using UnityEngine.Assertions.Must;
-using UnityEngine.EventSystems;
-using UnityEngine.Networking;
-using UnityEngine.SceneManagement;
 
 public class GameManager : Singleton<GameManager>
 {
@@ -50,33 +41,39 @@ public class GameManager : Singleton<GameManager>
         // DontDestroyOnLoad(this.gameObject);
         // SceneManager.sceneLoaded += OnSceneLoaded;
         base.Awake();
+
         if (querySender == null)
         {
             Debug.LogWarning("QuerySender is not assigned in the Inspector! Trying to find it...");
             querySender = FindObjectOfType<QuerySender>();
         }
 
-        if (queryExecutor == null)
+        GameRelayClient.Instance.OnResultReceived += (resultDto) =>
         {
-            Debug.LogError("QueryExecutor is not assigned in the Inspector.");
-        }
-        else
-        {
-            queryExecutor.OnQueryExecuted += HandleQueryResults;
-            queryExecutor.OnQueryExecuted += result =>
+            if (resultDto.Success && resultDto.Data != null)
             {
-                MissionsManager.Instance.ValidateSqlMission(CurrentQuery, result, queryValidator);
-            };
-            MissionsManager.Instance.OnMissionValidated += isCorrect =>
-            {
-                OnQueryIsCorrect?.Invoke(isCorrect);
-                if (isCorrect)
+                UnityMainThreadDispatcher.Instance().Enqueue(() =>
                 {
-                    QuerySender.MarkQueryAsSent();
-                }
-            };
+                    HandleQueryResults(resultDto.Data);
+                    MissionsManager.Instance.ValidateSqlMission(CurrentQuery, resultDto.Data, queryValidator);
+                });
+            }
+            else
+            {
+                Debug.LogError($"[SignalR] Query failed on backend: {resultDto.ErrorMessage}");
+            }
+        };        
+        
+        MissionsManager.Instance.OnMissionValidated += isCorrect =>
+        {
+            OnQueryIsCorrect?.Invoke(isCorrect);
+            if (isCorrect)
+            {
+                QuerySender.MarkQueryAsSent();
+            }
+        };
 
-        }
+        
 
         Debug.Log($"📦 mobileCanvas = {mobileCanvas}, screensaverCanvas = {mobileScreensaverCanvas}");
 
@@ -98,13 +95,13 @@ public class GameManager : Singleton<GameManager>
         }
 
 
-        var pollingManager = FindObjectOfType<BackendPollingManager>();
-        var queryChannel = pollingManager.GetChannel<QueryRelayPollingChannel>();
-        queryChannel.OnQueryReceived += query =>
-        {
-            SaveQuery(query);
-            ExecuteLocally(query);
-        };
+        // var pollingManager = FindObjectOfType<BackendPollingManager>();
+        // var queryChannel = pollingManager.GetChannel<QueryRelayPollingChannel>();
+        // queryChannel.OnQueryReceived += query =>
+        // {
+        //     SaveQuery(query);
+        //     ExecuteLocally(query);
+        // };
     }
 
     public void ForceStartGameFromPC()
